@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>사냥 타이머 + 경험치 기록</title>
+  <style>
+    :root {
+      --bg: #f4f5f7;
+      --card: #ffffff;
+      --accent: #ff8a3d;
+      --accent-dark: #e46a14;
+      --line: #e1e4ea;
+      --text: #1f2937;
+      --muted: #6b7280;
+    }
+    body {
+      margin: 0;
+      background: var(--bg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--text);
+      padding: 20px;
+    }
+    h1 {
+      margin: 0 0 20px 0;
+      font-size: 26px;
+    }
+    .section {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 16px 18px 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 3px rgba(15,23,42,0.04);
+    }
+    .title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .title {
+      font-size: 18px;
+      font-weight: 600;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .label {
+      width: 110px;
+      font-weight: 500;
+    }
+    input[type="text"],
+    input[type="number"] {
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 15px;
+      background: #fff;
+      min-width: 150px;
+      font-variant-numeric: tabular-nums;
+    }
+    input.small {
+      width: 80px;
+      text-align: center;
+    }
+    .time-box {
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      padding: 6px 12px;
+      min-width: 110px;
+      font-variant-numeric: tabular-nums;
+      background: #fff;
+      text-align: center;
+    }
+    .remain-big {
+      font-size: 22px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    button {
+      background: var(--accent);
+      border: none;
+      color: white;
+      border-radius: 8px;
+      padding: 6px 14px;
+      font-size: 14px;
+      cursor: pointer;
+      transition: background .1s;
+    }
+    button:hover {
+      background: var(--accent-dark);
+    }
+    button.secondary {
+      background: #d1d5db;
+      color: #111;
+    }
+    #copyInfo {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .muted {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .big-timer {
+      background: #fff;
+      border-radius: 16px;
+      margin-bottom: 18px;
+      padding: 12px 20px;
+      text-align: center;
+      font-size: 40px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      border: 1px solid #e5e7eb;
+    }
+    .note {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .result {
+      font-size: 26px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body>
+  <h1>사냥 타이머 + 경험치 기록</h1>
+
+  <!-- 현재 시각 -->
+  <div id="nowBox" class="big-timer">--:--:--</div>
+
+  <!-- 1. 사냥 1시간 타이머 -->
+  <div class="section">
+    <div class="title-row">
+      <div class="title">사냥 1시간 타이머</div>
+      <div class="muted">F7로 시작하도록 hammerspoon에서 JS 호출해도 됨</div>
+    </div>
+    <div class="row">
+      <div class="label">시작 시각</div>
+      <input id="huntStart" type="text" readonly placeholder="--:--:--" />
+      <button onclick="startHunt()">시작 (F7)</button>
+    </div>
+    <div class="row">
+      <div class="label">종료 시각</div>
+      <input id="huntEnd" type="text" readonly placeholder="--:--:--" />
+      <span class="muted">시작하면 자동 +1시간</span>
+    </div>
+    <div class="row">
+      <div class="label">남은 시간</div>
+      <div id="huntRemain" class="remain-big">--:--:--</div>
+      <span class="muted">시작 시 <strong>“HH:MM ㄱㄱㄱ…@@@”</strong>를 조용히 클립보드로 복사함</span>
+    </div>
+  </div>
+
+  <!-- 2. 경험치 기록 -->
+  <div class="section">
+    <div class="title">경험치 기록 (숫자)</div>
+    <div class="row">
+      <div class="label">시작 경험치</div>
+      <input id="expStart" type="number" step="1" placeholder="예: 15800020" />
+      <button onclick="saveExpStart()">기록</button>
+    </div>
+    <div class="row">
+      <div class="label">종료 경험치</div>
+      <input id="expEnd" type="number" step="1" placeholder="예: 16350020" />
+      <button onclick="saveExpEnd()">기록</button>
+    </div>
+    <div class="row">
+      <div class="label">획득 경험치</div>
+      <div id="expGain" class="result">0</div>
+    </div>
+  </div>
+
+  <!-- 3. 2배 경험치쿠폰 보정 -->
+  <div class="section">
+    <div class="title">2배 경험치쿠폰 보정</div>
+    <p class="muted">
+      1시간 동안 실제로 먹은 총 경험치를 넣고, 15분짜리 2배쿠폰을 몇 개 썼는지 적으면
+      “쿠폰 안 썼을 때 순수 1시간 페이스”를 계산해줄게.
+      <br />공식: <code>순수1시간 = 총경험치 × 4 / (4 + 쿠폰개수)</code>
+    </p>
+    <div class="row">
+      <div class="label">1시간 총 경험치</div>
+      <input id="hourExp" type="number" step="1" placeholder="예: 9302904" />
+      <span class="muted">경험치 숫자 그대로</span>
+    </div>
+    <div class="row">
+      <div class="label">2배쿠폰 (15분)</div>
+      <input id="coupon15" type="number" step="1" value="0" class="small" />
+      <span class="muted">개 사용</span>
+      <button onclick="calcPureHour()">계산</button>
+    </div>
+    <div class="row">
+      <div class="label">순수 1시간</div>
+      <div id="pureHour" class="result">0</div>
+      <span class="muted">(쿠폰 n개 사용한 1시간 기록에서 역산)</span>
+    </div>
+  </div>
+
+  <!-- 4. 로그 -->
+  <div class="section">
+    <div class="title">로그</div>
+    <div id="log" style="min-height:34px;font-size:12px;color:#6b7280;"></div>
+  </div>
+
+  <script>
+    // 공통 포맷터
+    function pad(n){ return n.toString().padStart(2,"0"); }
+    function fmtTime(d){
+      return pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+    }
+
+    // 현재 시각 갱신
+    setInterval(function(){
+      const now = new Date();
+      document.getElementById("nowBox").textContent = fmtTime(now);
+      updateHuntRemain();
+    }, 500);
+
+    // 로그 간단히
+    function log(msg){
+      document.getElementById("log").textContent = msg;
+      setTimeout(()=>{ document.getElementById("log").textContent = ""; }, 3500);
+    }
+
+    // 1️⃣ 사냥 타이머
+    let huntStartAt = null;
+    let huntEndAt   = null;
+    const ONE_HOUR_MS = 60 * 60 * 1000;
+
+    function startHunt(){
+      const now = new Date();
+      huntStartAt = now;
+      huntEndAt = new Date(now.getTime() + ONE_HOUR_MS);
+
+      document.getElementById("huntStart").value = fmtTime(huntStartAt);
+      document.getElementById("huntEnd").value   = fmtTime(huntEndAt);
+
+      // 조용히 클립보드 복사
+      const hh = pad(huntEndAt.getHours());
+      const mm = pad(huntEndAt.getMinutes());
+      const msg = `${hh}:${mm} ㄱㄱㄱㄱㄱㄱㄱㄱㄱㄱㄱㄱㄱㄱㄱㄱㄱㄱㄱㄱㄱ@@@`;
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(msg).catch(()=>{ /* 조용히 무시 */ });
+      }
+      // 팝업 없음
+    }
+
+    function updateHuntRemain(){
+      if (!huntEndAt){
+        document.getElementById("huntRemain").textContent = "--:--:--";
+        return;
+      }
+      const now = new Date();
+      const diff = huntEndAt.getTime() - now.getTime();
+      if (diff <= 0){
+        document.getElementById("huntRemain").textContent = "00:00:00";
+        return;
+      }
+      const sec = Math.floor(diff / 1000);
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      document.getElementById("huntRemain").textContent =
+        pad(h) + ":" + pad(m) + ":" + pad(s);
+    }
+
+    // 2️⃣ 경험치 기록 (숫자)
+    function saveExpStart(){
+      const v = document.getElementById("expStart").value || "";
+      log("시작 경험치 기록: " + v);
+    }
+    function saveExpEnd(){
+      const s = parseInt(document.getElementById("expStart").value || "0", 10);
+      const e = parseInt(document.getElementById("expEnd").value   || "0", 10);
+      const gain = e - s;
+      document.getElementById("expGain").textContent =
+        isNaN(gain) ? "0" : gain.toLocaleString();
+      log("획득 경험치: " + (isNaN(gain) ? "0" : gain.toLocaleString()));
+    }
+
+    // 3️⃣ 2배쿠폰 보정
+    // 순수 1시간 = 총경험치 × 4 / (4 + 쿠폰개수)
+    function calcPureHour(){
+      const total = parseInt(document.getElementById("hourExp").value || "0", 10);
+      const coupons = parseInt(document.getElementById("coupon15").value || "0", 10);
+      const denom = 4 + coupons;
+      if (denom <= 0){
+        document.getElementById("pureHour").textContent = "0";
+        return;
+      }
+      const pure = total * 4 / denom;
+      document.getElementById("pureHour").textContent = Math.round(pure).toLocaleString();
+      log("순수 1시간 계산됨");
+    }
+
+    // 4️⃣ 키보드 단축키 (원하면 얘도 씀)
+    document.addEventListener("keydown", (e)=>{
+      // 인풋에 포커스 있으면 무시
+      if (e.target.tagName === "INPUT") return;
+      if (e.key === "F7"){ startHunt(); }
+    });
+  </script>
+</body>
+</html>
